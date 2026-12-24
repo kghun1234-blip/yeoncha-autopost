@@ -1,8 +1,8 @@
 # 연차달력 자동 포스팅
 
-매일 한국 시간 18:47에 `queue.json`에서 그날 게시물을 찾아 인스타그램 공식 API로 올린다. 21:17에 한 번 더 확인해 빠졌을 때만 올린다.
+평일 한국 시간 오전 8시에 `queue.json`에서 그날 게시물을 찾아 인스타그램 공식 API로 올린다. 주말과 공휴일은 쉰다. 8:13과 9:07에 다시 확인해 빠졌을 때만 올린다.
 
-- `media/날짜/`: 이미지(JPEG)와 릴스(MP4)
+- `media/날짜/`: 이미지(JPEG)와 릴스(MP4). 게시 날짜를 옮기면 `queue.json`의 `dir`에 원래 폴더를 적는다
 - `queue.json`: 게시물 목록. `approved`가 `true`인 것만 올라간다
 - `published.json`: 올린 기록
 - 검사: `python3 publish.py --check`

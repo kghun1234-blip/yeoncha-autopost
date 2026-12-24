@@ -14,6 +14,17 @@ API = os.environ.get("IG_API", "https://graph.instagram.com/v26.0")
 POLL = float(os.environ.get("POLL_SECONDS", "20"))
 
 
+PUBLISH_AT = (8, 0)  # 한국 시간
+# 2027년 평일 공휴일과 대체공휴일. 해가 바뀌거나 임시공휴일이 생기면 더한다
+HOLIDAYS = set("""2026-12-25 2027-01-01 2027-02-08 2027-02-09 2027-03-01 2027-05-03 2027-05-05
+2027-05-13 2027-07-19 2027-08-16 2027-09-14 2027-09-15 2027-09-16 2027-10-04 2027-10-11 2027-12-27""".split())
+
+
+def folder(post):
+    """파일이 든 media 폴더 이름. 날짜를 옮긴 게시물은 dir에 원래 폴더를 적는다."""
+    return post.get("dir", post["date"])
+
+
 def load(name):
     return json.loads((ROOT / name).read_text("utf-8"))
 
@@ -39,6 +50,8 @@ def check(posts):
         if d in seen:
             bad.append(f"{d}: 날짜가 겹쳐요")
         seen.add(d)
+        if d in HOLIDAYS or datetime.fromisoformat(d).weekday() > 4:
+            bad.append(f"{d}: 주말이나 공휴일이에요")
         n = len(p["files"])
         if p["type"] == "carousel" and not 2 <= n <= 10:
             bad.append(f"{d}: 캐러셀은 2~10장이에요 (지금 {n}장)")
@@ -49,7 +62,7 @@ def check(posts):
         if len(p["caption"]) > 2200 or len(re.findall(r"#\w", p["caption"])) > 30:
             bad.append(f"{d}: 본문은 2,200자, 해시태그는 30개까지예요")
         for f in p["files"] + ([p["cover"]] if p.get("cover") else []):
-            path = ROOT / "media" / d / f
+            path = ROOT / "media" / folder(p) / f
             if not path.is_file():
                 bad.append(f"{d}: 파일이 없어요 {f}")
             elif f.endswith(".mp4") != (p["type"] == "reel" and f != p.get("cover")):
@@ -73,7 +86,7 @@ def wait(cid):
 
 def prepare(uid, post):
     """파일을 인스타그램에 넘기고 처리가 끝날 때까지 기다린다. 아직 공개되지 않는다."""
-    base = f"{os.environ['MEDIA_BASE']}/media/{post['date']}/"
+    base = f"{os.environ['MEDIA_BASE']}/media/{folder(post)}/"
     if post["type"] == "carousel":
         kids = [call("POST", f"{uid}/media", image_url=base + f, is_carousel_item="true")["id"]
                 for f in post["files"]]
@@ -129,7 +142,13 @@ def main():
     recent = call("GET", f"{uid}/media", fields="id,caption", limit=10)["data"]
     mid = next((m["id"] for m in recent if (m.get("caption") or "").strip() == post["caption"].strip()), None)
     if not mid:
-        mid = call("POST", f"{uid}/media_publish", creation_id=prepare(uid, post))["id"]
+        cid = prepare(uid, post)
+        now = datetime.now(KST)
+        early = (now.replace(hour=PUBLISH_AT[0], minute=PUBLISH_AT[1], second=0) - now).total_seconds()
+        if early > 0 and not os.environ.get("POST_DATE"):
+            print(f"파일 준비 끝, {early:.0f}초 뒤에 올려요", flush=True)
+            time.sleep(early)
+        mid = call("POST", f"{uid}/media_publish", creation_id=cid)["id"]
     done[today] = {"id": mid, "title": post["title"]}
     (ROOT / "published.json").write_text(json.dumps(done, ensure_ascii=False, indent=2) + "\n", "utf-8")
     print("올렸어요:", post["title"])
