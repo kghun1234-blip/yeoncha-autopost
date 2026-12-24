@@ -10,7 +10,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 KST = timezone(timedelta(hours=9))
-API = os.environ.get("IG_API", "https://graph.instagram.com/v26.0")
+API = os.environ.get("IG_API", "https://graph.facebook.com/v27.0")
+ACCOUNT = "yeoncha.calendar"
 POLL = float(os.environ.get("POLL_SECONDS", "20"))
 
 
@@ -126,18 +127,21 @@ def main():
             return
     if not os.environ.get("IG_TOKEN"):
         sys.exit("IG_TOKEN 비밀값이 없어요")
-    me = call("GET", "me", fields="user_id,username")
-    print("연결된 계정:", me["username"])
+    # 통합 로그인 토큰의 me는 인스타그램 계정이 아니라서, 연결된 계정 목록에서 찾는다
+    linked = call("GET", "me/assigned_instagram_accounts", fields="id,username")["data"]
+    uid = next((a["id"] for a in linked if a["username"] == ACCOUNT), None)
+    if not uid:
+        sys.exit(f"토큰에 {ACCOUNT} 계정이 연결되어 있지 않아요")
+    print("연결된 계정:", ACCOUNT)
     if dry:
         # 앞으로 올릴 캐러셀과 릴스를 하나씩 넘겨 보고 공개는 하지 않는다 (24시간 뒤 사라짐)
         for kind in ("carousel", "reel"):
             p = next((p for p in posts if p["type"] == kind and p["date"] >= today and p.get("approved")), None)
             if p:
-                prepare(me["user_id"], p)
+                prepare(uid, p)
                 print("파일 처리 확인:", p["date"], p["title"])
         return
 
-    uid = me["user_id"]
     # 올린 뒤 기록에 실패한 날에도 두 번 올리지 않는다
     recent = call("GET", f"{uid}/media", fields="id,caption", limit=10)["data"]
     mid = next((m["id"] for m in recent if (m.get("caption") or "").strip() == post["caption"].strip()), None)
