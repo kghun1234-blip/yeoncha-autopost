@@ -1,0 +1,28 @@
+name: 성과 수집
+on:
+  schedule:
+    # 아침 보고 직전에 따로 실행한다. 이 예약은 그 실행이 안 될 때를 위한 것
+    - cron: "43 6 * * *"
+      timezone: "Asia/Seoul"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: stats
+jobs:
+  stats:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 stats.py
+        env:
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+      - name: 암호화해서 stats 브랜치에 저장
+        run: |
+          [ -f stats.json ] || exit 0
+          openssl cms -encrypt -binary -aes-256-cbc -in stats.json -outform PEM -out stats.enc stats-cert.pem
+          blob=$(git hash-object -w stats.enc)
+          tree=$(printf '100644 blob %s\tstats.enc\n' "$blob" | git mktree)
+          commit=$(git -c user.name=autopost -c user.email=autopost@users.noreply.github.com commit-tree "$tree" -m "성과 수치(암호화)")
+          git push -f origin "$commit:refs/heads/stats"

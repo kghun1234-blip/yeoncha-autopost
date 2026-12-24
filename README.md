@@ -8,3 +8,5 @@
 - 검사: `python3 publish.py --check`
 
 Actions 비밀값: `IG_TOKEN`(인스타그램 토큰), `SECRETS_PAT`(토큰을 매주 연장해 저장할 때 쓰는 GitHub 토큰)
+
+`stats.py`와 `stats.yml`은 매일 아침 팔로워 수와 게시물 성과를 읽어 `stats-cert.pem`으로 암호화한 뒤 `stats` 브랜치에 둔다. 공개된 곳에는 수치가 남지 않는다.
