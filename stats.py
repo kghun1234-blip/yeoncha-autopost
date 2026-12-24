@@ -5,7 +5,8 @@
 import json, os, sys, urllib.error, urllib.parse, urllib.request
 from datetime import datetime, timedelta, timezone
 
-API = os.environ.get("IG_API", "https://graph.instagram.com/v26.0")
+API = os.environ.get("IG_API", "https://graph.facebook.com/v27.0")
+USERNAME = "yeoncha.calendar"
 METRICS = "views,reach,saved,shares,total_interactions"
 
 
@@ -32,10 +33,15 @@ def main():
         print("IG_TOKEN 비밀값이 아직 없어 건너뛰어요")
         return
     try:
-        me = get("me", fields="user_id,username,followers_count,media_count")
+        # /me는 시스템 사용자라서, 연결된 인스타 계정 중 연차달력을 찾아 그 id로 읽는다
+        accounts = get("me/assigned_instagram_accounts", fields="id,username")["data"]
+        uid = next((a["id"] for a in accounts if a["username"] == USERNAME), None)
+        if not uid:
+            sys.exit(f"토큰에 {USERNAME} 계정이 연결돼 있지 않아요")
+        me = get(uid, fields="username,followers_count,media_count")
         media, after = [], {}
         while len(media) < 500:
-            page = get(f"{me['user_id']}/media", limit=50, **after,
+            page = get(f"{uid}/media", limit=50, **after,
                        fields="id,caption,media_type,timestamp,permalink,like_count,comments_count")
             media += page["data"]
             if not page.get("paging", {}).get("next"):
