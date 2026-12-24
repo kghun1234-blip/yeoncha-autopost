@@ -1,0 +1,33 @@
+name: 매일 게시
+on:
+  schedule:
+    - cron: "47 9 * * *"    # 한국 시간 18:47
+    - cron: "17 12 * * *"   # 한국 시간 21:17, 앞 실행이 빠지거나 실패한 날만 올림
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 올리지 않고 연결만 확인
+        type: boolean
+        default: true
+permissions:
+  contents: write
+concurrency:
+  group: publish
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - run: python3 publish.py ${{ inputs.dry_run && '--dry-run' || '' }}
+        env:
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          MEDIA_BASE: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.event.repository.default_branch }}
+      - name: 올린 기록 저장
+        run: |
+          git add published.json
+          git diff --cached --quiet && exit 0
+          git -c user.name=autopost -c user.email=autopost@users.noreply.github.com commit -m "게시 기록"
+          git pull --rebase && git push
