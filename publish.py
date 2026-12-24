@@ -2,7 +2,7 @@
 
   python publish.py --check   대기열과 파일만 검사 (인터넷 연결 없음)
   python publish.py           오늘 게시물 올리기
-  python publish.py --dry-run 계정 연결까지만 확인하고 올리지 않기
+  python publish.py --dry-run 연결과 파일 처리까지 확인하고 공개하지 않기
 """
 import json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 from datetime import datetime, timedelta, timezone
@@ -71,6 +71,26 @@ def wait(cid):
     sys.exit("인스타그램 처리가 끝나지 않았어요")
 
 
+def prepare(uid, post):
+    """파일을 인스타그램에 넘기고 처리가 끝날 때까지 기다린다. 아직 공개되지 않는다."""
+    base = f"{os.environ['MEDIA_BASE']}/media/{post['date']}/"
+    if post["type"] == "carousel":
+        kids = [call("POST", f"{uid}/media", image_url=base + f, is_carousel_item="true")["id"]
+                for f in post["files"]]
+        for k in kids:
+            wait(k)
+        args = dict(media_type="CAROUSEL", children=",".join(kids))
+    elif post["type"] == "reel":
+        args = dict(media_type="REELS", video_url=base + post["files"][0], share_to_feed="true")
+        if post.get("cover"):
+            args["cover_url"] = base + post["cover"]
+    else:
+        args = dict(image_url=base + post["files"][0])
+    cid = call("POST", f"{uid}/media", caption=post["caption"], **args)["id"]
+    wait(cid)
+    return cid
+
+
 def main():
     posts = load("queue.json")["posts"]
     check(posts)
@@ -79,45 +99,38 @@ def main():
         return
     today = os.environ.get("POST_DATE") or datetime.now(KST).date().isoformat()
     done = load("published.json")
+    dry = "--dry-run" in sys.argv
+    post = next((p for p in posts if p["date"] == today), None)
+    if not dry:
+        if today in done:
+            print(today, "이미 올렸어요")
+            return
+        if not post:
+            print(today, "예정된 게시물이 없어요")
+            return
+        if not post.get("approved"):
+            print(today, "아직 확인 전이라 올리지 않아요:", post["title"])
+            return
+    if not os.environ.get("IG_TOKEN"):
+        sys.exit("IG_TOKEN 비밀값이 없어요")
     me = call("GET", "me", fields="user_id,username")
     print("연결된 계정:", me["username"])
-    post = next((p for p in posts if p["date"] == today), None)
-    if today in done:
-        print(today, "이미 올렸어요")
-        return
-    if not post:
-        print(today, "예정된 게시물이 없어요")
-        return
-    if not post.get("approved"):
-        print(today, "아직 확인 전이라 올리지 않아요:", post["title"])
-        return
-    if "--dry-run" in sys.argv:
-        print("올릴 게시물:", post["title"])
+    if dry:
+        # 앞으로 올릴 캐러셀과 릴스를 하나씩 넘겨 보고 공개는 하지 않는다 (24시간 뒤 사라짐)
+        for kind in ("carousel", "reel"):
+            p = next((p for p in posts if p["type"] == kind and p["date"] >= today and p.get("approved")), None)
+            if p:
+                prepare(me["user_id"], p)
+                print("파일 처리 확인:", p["date"], p["title"])
         return
 
     uid = me["user_id"]
     # 올린 뒤 기록에 실패한 날에도 두 번 올리지 않는다
-    recent = call("GET", f"{uid}/media", fields="id,caption,permalink", limit=10)["data"]
-    result = next((m for m in recent if (m.get("caption") or "").strip() == post["caption"].strip()), None)
-    if not result:
-        base = f"{os.environ['MEDIA_BASE']}/media/{today}/"
-        if post["type"] == "carousel":
-            kids = [call("POST", f"{uid}/media", image_url=base + f, is_carousel_item="true")["id"]
-                    for f in post["files"]]
-            for k in kids:
-                wait(k)
-            args = dict(media_type="CAROUSEL", children=",".join(kids))
-        elif post["type"] == "reel":
-            args = dict(media_type="REELS", video_url=base + post["files"][0], share_to_feed="true")
-            if post.get("cover"):
-                args["cover_url"] = base + post["cover"]
-        else:
-            args = dict(image_url=base + post["files"][0])
-        cid = call("POST", f"{uid}/media", caption=post["caption"], **args)["id"]
-        wait(cid)
-        mid = call("POST", f"{uid}/media_publish", creation_id=cid)["id"]
-        result = {"id": mid}
-    done[today] = {"id": result["id"], "title": post["title"]}
+    recent = call("GET", f"{uid}/media", fields="id,caption", limit=10)["data"]
+    mid = next((m["id"] for m in recent if (m.get("caption") or "").strip() == post["caption"].strip()), None)
+    if not mid:
+        mid = call("POST", f"{uid}/media_publish", creation_id=prepare(uid, post))["id"]
+    done[today] = {"id": mid, "title": post["title"]}
     (ROOT / "published.json").write_text(json.dumps(done, ensure_ascii=False, indent=2) + "\n", "utf-8")
     print("올렸어요:", post["title"])
 

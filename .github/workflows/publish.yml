@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       dry_run:
-        description: 올리지 않고 연결만 확인
+        description: 공개하지 않고 연결과 파일 처리만 확인
         type: boolean
         default: true
 permissions:
