@@ -1,7 +1,9 @@
 name: 평일 게시
 on:
   schedule:
-    # 예약 실행은 늦어질 수 있어 일찍 시작하고, 8시까지 기다렸다가 올린다
+    # GitHub 예약 실행은 4시간 넘게 늦은 적이 있어 새벽에 시작하고, 8시까지 기다렸다가 올린다
+    - cron: "43 2 * * 1-5"
+      timezone: "Asia/Seoul"
     - cron: "23 7 * * 1-5"
       timezone: "Asia/Seoul"
     # 앞 실행이 빠지거나 실패한 날만 올림
@@ -25,7 +27,7 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
         with:
