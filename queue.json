@@ -55,7 +55,7 @@
    "kind": "연휴 미리보기",
    "title": "2027년 쉬는 날은 119일",
    "type": "carousel",
-   "approved": false,
+   "approved": true,
    "files": [
     "1.jpg",
     "2.jpg",
@@ -154,7 +154,7 @@
    "kind": "내 시간 계산",
    "title": "2027년 월요일 출근은 몇 번?",
    "type": "reel",
-   "approved": false,
+   "approved": true,
    "files": [
     "reel.mp4"
    ],
@@ -166,7 +166,7 @@
    "kind": "직장인 공감",
    "title": "직장인 새해 다짐, 12일 차 현황",
    "type": "carousel",
-   "approved": false,
+   "approved": true,
    "files": [
     "1.jpg",
     "2.jpg",
