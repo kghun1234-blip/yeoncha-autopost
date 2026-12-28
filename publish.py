@@ -21,6 +21,10 @@ HOLIDAYS = set("""2026-12-25 2027-01-01 2027-02-08 2027-02-09 2027-03-01 2027-05
 2027-05-13 2027-07-19 2027-08-16 2027-09-14 2027-09-15 2027-09-16 2027-10-04 2027-10-11 2027-12-27""".split())
 
 
+# 자동 댓글 스위치. 2026-12-28 KKH 요청으로 중지(인스타 계정 잠김, 스팸 의심 예방). KKH가 요청할 때만 True로 바꾼다.
+# 다시 켜면 댓글이 없는 지난 글에도 한꺼번에 달리니 주의
+AUTO_COMMENT = False
+
 # 게시물에 comment가 없으면 종류에 맞는 문구를 댓글로 단다
 COMMENTS = {
     "연차 조합": "연차 하루로 길게 쉬는 날, 계속 찾아서 올려요. 팔로우하고 먼저 받아 보세요 📅",
@@ -149,7 +153,7 @@ def main():
     dry = "--dry-run" in sys.argv
     post = next((p for p in posts if p["date"] == today), None)
     if not dry:
-        if {"story", "comment"} <= done.get(today, {}).keys():
+        if ({"story", "comment"} if AUTO_COMMENT else {"story"}) <= done.get(today, {}).keys():
             print(today, "이미 올렸어요")
             return
         if not post:
@@ -209,6 +213,8 @@ def main():
         done[today]["story"] = call("POST", f"{uid}/media_publish", creation_id=cid)["id"]
         record(done)
         print("스토리에도 올렸어요:", post["title"], flush=True)
+    if not AUTO_COMMENT:
+        return
     # 댓글이 빠진 지난 글도 함께 채운다
     for one in done.values():
         if "comment" in one:
