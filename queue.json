@@ -110,7 +110,7 @@
    "kind": "내 시간 계산",
    "title": "메신저 확인 1분, 하루 30번이면?",
    "type": "reel",
-   "approved": false,
+   "approved": true,
    "files": [
     "reel.mp4"
    ],
@@ -210,7 +210,7 @@
    "kind": "연휴 미리보기",
    "title": "2027년 3일 이상 쉬는 연휴 10번",
    "type": "carousel",
-   "approved": false,
+   "approved": true,
    "files": [
     "1.jpg",
     "2.jpg",
@@ -226,7 +226,7 @@
    "kind": "직장인 공감",
    "title": "월요일 아침 알람 5개의 역할",
    "type": "reel",
-   "approved": false,
+   "approved": true,
    "files": [
     "reel.mp4"
    ],
