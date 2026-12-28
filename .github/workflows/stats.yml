@@ -1,9 +1,6 @@
 name: 성과 수집
 on:
-  schedule:
-    # 아침 보고 직전에 따로 실행한다. 이 예약은 그 실행이 안 될 때를 위한 것
-    - cron: "43 6 * * *"
-      timezone: "Asia/Seoul"
+  # 아침 보고 직전에 밖에서 하루 한 번 실행한다
   workflow_dispatch:
 permissions:
   contents: write
