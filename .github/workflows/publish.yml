@@ -38,6 +38,8 @@ jobs:
           POST_DATE: ${{ inputs.post_date }}
           MEDIA_BASE: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.event.repository.default_branch }}
       - name: 올린 기록 저장
+        # 글은 올라가고 스토리만 실패해도 기록은 남긴다
+        if: always()
         run: |
           git add published.json
           git diff --cached --quiet && exit 0

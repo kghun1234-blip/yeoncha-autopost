@@ -105,6 +105,27 @@ def prepare(uid, post):
     return cid
 
 
+def prepare_story(uid, post):
+    """게시물을 스토리로 넘긴다. API는 게시물 공유나 캐러셀 스토리를 받지 않아 그림이나 영상 하나로 올린다."""
+    base = f"{os.environ['MEDIA_BASE']}/media/{folder(post)}/"
+    if post["type"] == "reel":
+        args = dict(video_url=base + post["files"][0])
+    else:
+        own = (ROOT / "media" / folder(post) / "story.jpg").is_file()
+        args = dict(image_url=base + ("story.jpg" if own else post["files"][0]))
+    cid = call("POST", f"{uid}/media", media_type="STORIES", **args)["id"]
+    wait(cid)
+    return cid
+
+
+def korean_time(stamp):
+    return datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%S%z").astimezone(KST).strftime("%Y-%m-%d %H:%M")
+
+
+def record(done):
+    (ROOT / "published.json").write_text(json.dumps(done, ensure_ascii=False, indent=2) + "\n", "utf-8")
+
+
 def main():
     posts = load("queue.json")["posts"]
     check(posts)
@@ -116,7 +137,7 @@ def main():
     dry = "--dry-run" in sys.argv
     post = next((p for p in posts if p["date"] == today), None)
     if not dry:
-        if today in done:
+        if "story" in done.get(today, {}):
             print(today, "이미 올렸어요")
             return
         if not post:
@@ -139,23 +160,43 @@ def main():
             p = next((p for p in posts if p["type"] == kind and p["date"] >= today and p.get("approved")), None)
             if p:
                 prepare(uid, p)
+                prepare_story(uid, p)
                 print("파일 처리 확인:", p["date"], p["title"])
         return
 
-    # 올린 뒤 기록에 실패한 날에도 두 번 올리지 않는다
-    recent = call("GET", f"{uid}/media", fields="id,caption", limit=10)["data"]
-    mid = next((m["id"] for m in recent if (m.get("caption") or "").strip() == post["caption"].strip()), None)
-    if not mid:
-        cid = prepare(uid, post)
-        now = datetime.now(KST)
-        early = (now.replace(hour=PUBLISH_AT[0], minute=PUBLISH_AT[1], second=0) - now).total_seconds()
-        if early > 0 and not os.environ.get("POST_DATE"):
-            print(f"파일 준비 끝, {early:.0f}초 뒤에 올려요", flush=True)
-            time.sleep(early)
-        mid = call("POST", f"{uid}/media_publish", creation_id=cid)["id"]
-    done[today] = {"id": mid, "title": post["title"]}
-    (ROOT / "published.json").write_text(json.dumps(done, ensure_ascii=False, indent=2) + "\n", "utf-8")
-    print("올렸어요:", post["title"])
+    if today not in done:
+        # 올린 뒤 기록에 실패한 날에도 두 번 올리지 않는다
+        recent = call("GET", f"{uid}/media", fields="id,caption", limit=10)["data"]
+        mid = next((m["id"] for m in recent if (m.get("caption") or "").strip() == post["caption"].strip()), None)
+        found = bool(mid)
+        if not mid:
+            cid = prepare(uid, post)
+            now = datetime.now(KST)
+            early = (now.replace(hour=PUBLISH_AT[0], minute=PUBLISH_AT[1], second=0) - now).total_seconds()
+            if early > 0 and not os.environ.get("POST_DATE"):
+                print(f"파일 준비 끝, {early:.0f}초 뒤에 올려요", flush=True)
+                time.sleep(early)
+            mid = call("POST", f"{uid}/media_publish", creation_id=cid)["id"]
+        done[today] = {"id": mid, "title": post["title"]}
+        record(done)
+        print("올렸어요:", post["title"], flush=True)
+        if found:
+            began = call("GET", mid, fields="timestamp")["timestamp"]
+            # 기록만 빠졌던 날이면 스토리도 이미 올라갔을 수 있다
+            after = [x["id"] for x in call("GET", f"{uid}/stories", fields="id,timestamp")["data"]
+                     if x["timestamp"] >= began]
+            if after:
+                done[today]["story"] = after[0]
+                record(done)
+    if "link" not in done[today]:
+        info = call("GET", done[today]["id"], fields="permalink,timestamp")
+        done[today].update(link=info["permalink"], time=korean_time(info["timestamp"]))
+        record(done)
+    if "story" not in done[today]:
+        cid = prepare_story(uid, post)
+        done[today]["story"] = call("POST", f"{uid}/media_publish", creation_id=cid)["id"]
+        record(done)
+        print("스토리에도 올렸어요:", post["title"])
 
 
 if __name__ == "__main__":
