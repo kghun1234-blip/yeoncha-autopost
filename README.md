@@ -6,6 +6,7 @@
 - `queue.json`: 게시물 목록. `approved`가 `true`인 것만 올라간다
 - `published.json`: 올린 기록 (링크, 올린 시각, 스토리 포함)
 - 게시물이 올라가면 바로 스토리에도 올린다. 캐러셀은 폴더의 `story.jpg`(없으면 첫 장), 릴스는 같은 영상. 스토리만 실패하면 다음 예약이 스토리만 다시 올린다
+- 마지막으로 팔로우를 권하는 댓글을 단다. 문구는 `publish.py`의 `COMMENTS`에서 종류별로 고르고, 게시물에 `comment`를 적으면 그 문구를 쓴다. 토큰에 instagram_manage_comments 권한이 있어야 한다
 - 검사: `python3 publish.py --check`
 
 Actions 비밀값: `IG_TOKEN`(Meta 앱 yeoncha publisher의 통합 로그인 토큰, 만료 없음)

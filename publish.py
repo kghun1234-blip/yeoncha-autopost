@@ -21,6 +21,16 @@ HOLIDAYS = set("""2026-12-25 2027-01-01 2027-02-08 2027-02-09 2027-03-01 2027-05
 2027-05-13 2027-07-19 2027-08-16 2027-09-14 2027-09-15 2027-09-16 2027-10-04 2027-10-11 2027-12-27""".split())
 
 
+# 게시물에 comment가 없으면 종류에 맞는 문구를 댓글로 단다
+COMMENTS = {
+    "연차 조합": "연차 하루로 길게 쉬는 날, 계속 찾아서 올려요. 팔로우하고 먼저 받아 보세요 📅",
+    "연휴 미리보기": "다가오는 연휴, 잊기 전에 미리 알려 드려요. 팔로우해 두세요 📅",
+    "내 시간 계산": "직장인의 시간, 숫자로 바꿔 드려요. 팔로우하면 평일 아침 8시에 만나요 ⏰",
+    "연차 상식": "헷갈리는 연차, 하나씩 쉽게 정리해요. 팔로우해 두고 필요할 때 꺼내 보세요 📌",
+    "직장인 공감": "평일 아침 8시, 출근길에 하나씩 올려요. 팔로우하고 같이 출근해요 🙌",
+}
+
+
 def folder(post):
     """파일이 든 media 폴더 이름. 날짜를 옮긴 게시물은 dir에 원래 폴더를 적는다."""
     return post.get("dir", post["date"])
@@ -60,6 +70,8 @@ def check(posts):
             bad.append(f"{d}: 파일이 하나여야 해요")
         if p["type"] not in ("carousel", "reel", "image"):
             bad.append(f"{d}: 모르는 종류 {p['type']}")
+        if not p.get("comment") and p["kind"] not in COMMENTS:
+            bad.append(f"{d}: 댓글 문구가 없는 종류예요 {p['kind']}")
         if len(p["caption"]) > 2200 or len(re.findall(r"#\w", p["caption"])) > 30:
             bad.append(f"{d}: 본문은 2,200자, 해시태그는 30개까지예요")
         for f in p["files"] + ([p["cover"]] if p.get("cover") else []):
@@ -137,7 +149,7 @@ def main():
     dry = "--dry-run" in sys.argv
     post = next((p for p in posts if p["date"] == today), None)
     if not dry:
-        if "story" in done.get(today, {}):
+        if {"story", "comment"} <= done.get(today, {}).keys():
             print(today, "이미 올렸어요")
             return
         if not post:
@@ -196,7 +208,18 @@ def main():
         cid = prepare_story(uid, post)
         done[today]["story"] = call("POST", f"{uid}/media_publish", creation_id=cid)["id"]
         record(done)
-        print("스토리에도 올렸어요:", post["title"])
+        print("스토리에도 올렸어요:", post["title"], flush=True)
+    # 댓글이 빠진 지난 글도 함께 채운다
+    for one in done.values():
+        if "comment" in one:
+            continue
+        mine = next((p for p in posts if p["title"] == one["title"]), one)
+        text = mine.get("comment") or COMMENTS[mine["kind"]]
+        old = call("GET", f"{one['id']}/comments", fields="id,text", limit=50)["data"]
+        one["comment"] = (next((c["id"] for c in old if c.get("text") == text), None)
+                          or call("POST", f"{one['id']}/comments", message=text)["id"])
+        record(done)
+        print("댓글을 달았어요:", one["title"], "|", text)
 
 
 if __name__ == "__main__":
